@@ -1,0 +1,78 @@
+pipeline {
+    agent any
+
+    environment {
+        REPO_URL     = 'https://github.com/rihabchk/<YOUR_REPO_NAME>.git'
+        BRANCH       = 'master'
+        CREDENTIALS  = credentials('github-credentials') // Jenkins credentials ID
+    }
+
+    stages {
+
+        stage('Clone & Checkout') {
+            steps {
+                echo '📥 Cloning repository...'
+                git branch: "${BRANCH}",
+                    credentialsId: 'github-credentials',
+                    url: "${REPO_URL}"
+            }
+        }
+
+        stage('Verify Files') {
+            steps {
+                echo '🔍 Listing repo contents...'
+                sh 'ls -la'
+                sh 'cat README.md || true'
+            }
+        }
+
+        stage('Run Scripts') {
+            steps {
+                echo '⚙️ Running f1 and f2 scripts...'
+                sh '''
+                    if [ -f f1 ]; then
+                        chmod +x f1
+                        ./f1
+                    else
+                        echo "f1 not found or not executable"
+                    fi
+
+                    if [ -f f2 ]; then
+                        chmod +x f2
+                        ./f2
+                    else
+                        echo "f2 not found or not executable"
+                    fi
+                '''
+            }
+        }
+
+        stage('Security Check') {
+            steps {
+                echo '🔒 Checking for sensitive files...'
+                sh '''
+                    # Warn if credentials.txt is present (should be in .gitignore)
+                    if [ -f credentials.txt ]; then
+                        echo "⚠️  WARNING: credentials.txt found in repo! Remove it and add to .gitignore."
+                        exit 1
+                    else
+                        echo "✅ No credentials file exposed."
+                    fi
+                '''
+            }
+        }
+
+    }
+
+    post {
+        success {
+            echo '✅ Pipeline completed successfully!'
+        }
+        failure {
+            echo '❌ Pipeline failed. Check the logs above.'
+        }
+        always {
+            cleanWs() // Clean workspace after each run
+        }
+    }
+}
